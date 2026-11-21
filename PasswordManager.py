@@ -14,8 +14,7 @@ class States(Enum):
 
 class PasswordManager:
     def __init__(self, window_name, window_size=None):
-        self.show_warning = None
-        self.raw_data = {}
+        self.show_warning = True
         self.root = tk.Tk()
         self.sites = []
         self.selected = None
@@ -183,20 +182,26 @@ class PasswordManager:
                 if yes_func is None:
                     yes_func = self.destroy()
 
-                self.geometry("110x150")
+                self.geometry(
+                    "310x250+" + str(self.winfo_screenwidth() // 2) + "+" + str(self.winfo_screenheight() // 2))
                 self.title("Delete Entry")
 
-                self.cancel = tk.Button(self, text="Cancel", command=no_func, width=9)
-                self.confirm = tk.Button(self, text="Confirm", command=yes_func, width=9)
-                self.dontshowagain_checkbox = tk.Checkbutton(self, text="Do not show again", command=toggle_func)
+                self.cancel = tk.Button(self, text="Cancel", command=lambda: self.run(no_func), width=9)
+                self.confirm = tk.Button(self, text="Confirm", command=lambda: self.run(yes_func), width=9)
+                self.dontshowagain_checkbox = tk.Checkbutton(self, text="Do not show again",
+                                                             command=lambda: self.run(toggle_func, True))
 
-                self.cancel.grid(column=0, row=0)
-                self.confirm.grid(column=1, row=0)
+                self.cancel.pack()
+                self.confirm.pack()
 
                 if show:
                     self.dontshowagain_checkbox.pack(side="bottom")
 
-        warning_msg = WarningMessage(self.root, toggle, confirm, cancel)
+            def run(self, func, save=False):
+                func()
+                self.destroy() if not save else None
+
+        WarningMessage(self.root, toggle, confirm, cancel)
 
         if confirm_false:
             return False
@@ -223,8 +228,8 @@ class PasswordManager:
             self.status.place(**self.status_settings)
 
             self.raw_data = decrypt_file("passwords.json", password)
-            self.sites = self.raw_data["data"]
-            self.show_warning = self.raw_data["show"]
+            self.sites = self.raw_data
+            self.show_warning = True
             self.password = password
 
             self.main_title.configure(text="Password Manager")

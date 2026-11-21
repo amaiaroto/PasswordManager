@@ -2,10 +2,33 @@ import base64
 import json
 import os
 from enum import Enum
-from hashlib import sha256
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+
+
+class Vault:
+    """
+    The vault class
+    """
+
+    def __init__(self, key, data=None, show=True):
+        if data is None:
+            data = []
+
+        self.flags = {"SHOW": show}
+        self.data = Fernet(key).encrypt(data)
+
+    def get_data(self, key):
+        return Fernet.decrypt(self=key, token=self.data)
+
+    def get_data_raw(self):
+        return self.data
+
+    def get_flag(self, flag):
+        assert flag in self.flags
+
+        return self.flags[flag]
 
 
 class EntryInfo(Enum):
@@ -35,8 +58,12 @@ class AuthObject:
         return AuthObject(json[EntryInfo.URL.value], json[EntryInfo.PASSWORD.value], json[EntryInfo.USERNAME.value])
 
 
-def read_vault(vault_str: str) -> list[AuthObject]:
-    return [AuthObject.from_json(a) for a in json.loads(vault_str)]
+def read_vault(vault_str: str):
+    vault = json.loads(vault_str)
+
+    # assert type(vault) == Vault
+
+    return vault
 
 
 def write_vault(file, vault):
@@ -109,10 +136,10 @@ def vault_init(file, sites: str):
     """
 
     # Read the vault
-    obj: list[AuthObject] = read_vault(sites)
+    obj = read_vault(sites)
 
     with open(file, "w") as fil:
-        json.dump([o.to_json() for o in obj], fil)
+        json.dump([AuthObject(*o).to_json() for o in obj], fil)
 
     # Encrypt the vault
     encrypt_vault(file, input('Enter password: ').encode())
@@ -122,5 +149,5 @@ if __name__ == "__main__":
     # Main INIT and READ testing
     # format [[URL, PASSWORD, USERNAME]]
     vault_init("passwords.json",
-               "{\"data\": [[\"undertale.com\", \"sanstheskeleton\", \"snasthesnalakon\"]], \"show\": false")
+               "[[\"undertale.com\", \"sanstheskeleton\", \"snasthesnalakon\"]]")
     print(decrypt_file("passwords.json", input("PASSWORD: ")))
