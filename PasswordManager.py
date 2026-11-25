@@ -232,9 +232,6 @@ class PasswordManager:
 
         WarningMessage(self.root, toggle, confirm, cancel)
 
-        while True:
-            pass
-
     def edit_password(self):
         OGurl, OGpassword, OGusername = self.sites[self.selected[0]]
 
@@ -293,9 +290,6 @@ class PasswordManager:
                 self.destroy()
 
         EditMessage(self.root, change)
-
-        while True:
-            pass
 
     def check_password(self, password):
         try:
