@@ -143,7 +143,7 @@ class PasswordManager:
         write_vault("passwords", str(self.sites))
         encrypt_vault("passwords", self.password.encode())
 
-        self.site_listbox.delete(self.selected[0], self.selected[0])
+        self.site_listbox.delete(0, tk.END)
         self.listbox_insert = True
         self.state_display()
 
