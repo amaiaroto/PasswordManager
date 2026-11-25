@@ -313,7 +313,9 @@ class PasswordManager:
             self.state = States.sign_in
             self.state_display()
 
-        except:
+        except BaseException as error:
+            print(error)
+
             self.status.configure(text="ERROR: Incorrect Password")
 
             return False
