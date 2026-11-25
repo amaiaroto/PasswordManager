@@ -302,8 +302,7 @@ class PasswordManager:
             self.status.place(**self.status_settings)
 
             raw_data = decrypt_file(password)
-            self.sites = raw_data["data"]
-            self.show_warning = raw_data["flags"]["SHOW"]
+            self.sites = raw_data
             self.password = password
 
             self.main_title.configure(text="Password Manager")

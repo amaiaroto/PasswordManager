@@ -78,7 +78,7 @@ def encrypt_vault(file, password: bytes):
 
     with open(file, "wb") as f:
         key = base64.urlsafe_b64encode(passkey if len(passkey) == 32 else passkey[:-(len(passkey) - 32)])
-        vault_obj = Vault(key, json.loads(json_vault))
+        vault_obj = Vault(key, base64.b64encode(json_vault.encode()), True)
         token = vault_obj.get_data_raw()
         f.write(token)
 
