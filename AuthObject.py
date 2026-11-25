@@ -19,7 +19,7 @@ vault_obj: Vault | None = None
 
 
 class AuthObject:
-    def __init__(self, url: str, password: str, username: str):
+    def __init__(self, url, password, username):
         self.url = url
         self.password = password
         self.username = username
@@ -36,7 +36,7 @@ class AuthObject:
         return AuthObject(json[EntryInfo.URL.value], json[EntryInfo.PASSWORD.value], json[EntryInfo.USERNAME.value])
 
 
-def read_vault(vault_str: str, key):
+def read_vault(vault_str, key):
     return Vault(key,
                  [[AuthObject.from_json(i) for i in x] for x in json.loads(vault_str)])
 
@@ -52,7 +52,7 @@ def write_vault(file, vault):
         f.write(vault)
 
 
-def encrypt_vault(file, password: bytes):
+def encrypt_vault(file, password):
     global kdf, vault_obj
 
     # open file in reading mode
@@ -100,7 +100,7 @@ def decrypt_file(password):
         return None
 
 
-def vault_init(file, sites: list):
+def vault_init(file, sites):
     """
     Init Vault. Encrypts the file with the given password. This password is then turned into the master password.
     However, it is not stored. That would just be bad security.
