@@ -101,7 +101,7 @@
 
     "Edit Password": {
       "relx": 0.5,
-      "rely": 0.2,
+      "rely": 0.25,
       "anchor": "n"
     }
   },

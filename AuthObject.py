@@ -83,14 +83,12 @@ def encrypt_vault(file, password):
         f.write(token)
 
 
-def decrypt_file(password):
-    global vault_obj
-
+def decrypt_file(file, password):
     # Convert the password into a key
     passkey = password.zfill(32)
     passkey = passkey if len(passkey) == 32 else passkey[-32:]
     key = base64.urlsafe_b64encode(passkey.encode())
-    vault = vault_obj.get_data(key)
+    vault = Fernet(key).decrypt(open(file, "r").read())
 
     try:
         # Return the loaded vault
@@ -101,6 +99,8 @@ def decrypt_file(password):
 
 
 def vault_init(file, sites):
+    global vault_obj
+
     """
     Init Vault. Encrypts the file with the given password. This password is then turned into the master password.
     However, it is not stored. That would just be bad security.
@@ -117,6 +117,8 @@ def vault_init(file, sites):
 
     # Encrypt the vault
     encrypt_vault(file, input('Enter password: ').encode())
+
+    assert vault_obj is not None
 
 
 if __name__ == "__main__":
