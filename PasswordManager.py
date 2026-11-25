@@ -14,7 +14,6 @@ class States(Enum):
 
 class PasswordManager:
     def __init__(self, window_name, window_size=None):
-        self.show_warning = True
         self.root = tk.Tk()
         self.sites = []
         self.selected = None
@@ -27,6 +26,7 @@ class PasswordManager:
             self.configs = json.loads(configs.read())
 
         self.state = States.main_password_not_entered
+        self.show_warning = self.configs["Extras"]["Show"]
 
         self.root.title(window_name)
 
