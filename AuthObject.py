@@ -3,32 +3,9 @@ import json
 import os
 from enum import Enum
 
-from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-
-class Vault:
-    """
-    The vault class
-    """
-
-    def __init__(self, key, data=None, show=True):
-        if data is None:
-            data = []
-
-        self.flags = {"SHOW": show}
-        self.data = Fernet(key).encrypt(data)
-
-    def get_data(self, key):
-        return Fernet.decrypt(self=key, token=self.data)
-
-    def get_data_raw(self):
-        return self.data
-
-    def get_flag(self, flag):
-        assert flag in self.flags
-
-        return self.flags[flag]
+from Vault import *
 
 
 class EntryInfo(Enum):
@@ -38,6 +15,7 @@ class EntryInfo(Enum):
 
 
 kdf = Argon2id(length=32, iterations=1, lanes=4, memory_cost=2 ** 21, salt=os.urandom(16))
+vault_obj: Vault | None = None
 
 
 class AuthObject:
@@ -58,12 +36,9 @@ class AuthObject:
         return AuthObject(json[EntryInfo.URL.value], json[EntryInfo.PASSWORD.value], json[EntryInfo.USERNAME.value])
 
 
-def read_vault(vault_str: str):
-    vault = json.loads(vault_str)
-
-    # assert type(vault) == Vault
-
-    return vault
+def read_vault(vault_str: str, key):
+    return Vault(key,
+                 [[AuthObject.from_json(i) for i in x] for x in json.loads(vault_str)])
 
 
 def write_vault(file, vault):
@@ -74,11 +49,11 @@ def write_vault(file, vault):
     """
 
     with open(file, "w") as f:
-        f.write(vault.replace("'", "\""))
+        f.write(vault)
 
 
 def encrypt_vault(file, password: bytes):
-    global kdf
+    global kdf, vault_obj
 
     # open file in reading mode
     # read entire ContentD
@@ -91,6 +66,7 @@ def encrypt_vault(file, password: bytes):
 
     try:
         json.loads(vault)
+        json_vault = vault
 
     except json.decoder.JSONDecodeError:
         print("INVALID INPUT")
@@ -102,21 +78,19 @@ def encrypt_vault(file, password: bytes):
 
     with open(file, "wb") as f:
         key = base64.urlsafe_b64encode(passkey if len(passkey) == 32 else passkey[:-(len(passkey) - 32)])
-        fer = Fernet(key)
-        token = fer.encrypt(vault)
+        vault_obj = Vault(key, json.loads(json_vault))
+        token = vault_obj.get_data_raw()
         f.write(token)
 
 
-def decrypt_file(file, password):
-    with open(file, "rb") as data:
-        data = data.read()
+def decrypt_file(password):
+    global vault_obj
 
     # Convert the password into a key
     passkey = password.zfill(32)
     passkey = passkey if len(passkey) == 32 else passkey[-32:]
     key = base64.urlsafe_b64encode(passkey.encode())
-    fer = Fernet(key)
-    vault = fer.decrypt(data)
+    vault = vault_obj.get_data(key)
 
     try:
         # Return the loaded vault
@@ -126,7 +100,7 @@ def decrypt_file(file, password):
         return None
 
 
-def vault_init(file, sites: str):
+def vault_init(file, sites: list):
     """
     Init Vault. Encrypts the file with the given password. This password is then turned into the master password.
     However, it is not stored. That would just be bad security.
@@ -136,10 +110,10 @@ def vault_init(file, sites: str):
     """
 
     # Read the vault
-    obj = read_vault(sites)
+    obj = [AuthObject(*i) for i in sites]  # list of AuthObj
 
     with open(file, "w") as fil:
-        json.dump([AuthObject(*o).to_json() for o in obj], fil)
+        json.dump([o.to_json() for o in obj], fil)
 
     # Encrypt the vault
     encrypt_vault(file, input('Enter password: ').encode())
@@ -148,6 +122,6 @@ def vault_init(file, sites: str):
 if __name__ == "__main__":
     # Main INIT and READ testing
     # format [[URL, PASSWORD, USERNAME]]
-    vault_init("passwords.json",
-               "[[\"undertale.com\", \"sanstheskeleton\", \"snasthesnalakon\"]]")
-    print(decrypt_file("passwords.json", input("PASSWORD: ")))
+    vault_init("passwords",
+               [["undertale.com", "sanstheskeleton", "snasthesnalakon"]])
+    print(decrypt_file(input("PASSWORD: ")))

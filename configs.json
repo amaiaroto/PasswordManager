@@ -97,6 +97,16 @@
       "relx": 0.65,
       "rely": 0.3,
       "anchor": "n"
+    },
+
+    "Edit Password": {
+      "relx": 0.5,
+      "rely": 0.2,
+      "anchor": "n"
     }
+  },
+
+  "Extras": {
+    "Show": true
   }
 }

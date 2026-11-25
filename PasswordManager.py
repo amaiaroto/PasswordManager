@@ -79,6 +79,11 @@ class PasswordManager:
                                      command=self.remove_password, height=2)
         self.remove_button_settings = self.configs["Places"]["Remove Password"]
 
+        self.edit_button = tk.Button(self.root)
+        self.edit_button.configure(text="Edit Entry", font=self.configs["Fonts"]["Default"], width=11,
+                                   command=lambda: None, height=2)
+        self.edit_button_settings = self.configs["Places"]["Edit Password"]
+
         self.site_info_frame = tk.Frame(self.root)
         self.site_info_frame.configure(borderwidth=5, relief="raised", width=50, height=8)
         self.site_info_frame_settings = self.configs["Places"]["Web Info Frame"]
@@ -134,23 +139,42 @@ class PasswordManager:
         self.show = not self.show
         self.password_show_check()
 
+    def update_password(self):
+        write_vault("passwords", str(self.sites))
+        encrypt_vault("passwords", self.password.encode())
+
+        self.site_listbox.delete(self.selected[0], self.selected[0])
+        self.listbox_insert = True
+        self.state_display()
+
     def add_password(self):
         self.sites.append([self.url_field.get(), self.password_field.get(), self.username_field.get()])
 
         if not all(self.sites[-1]):
             return False
 
-        write_vault("passwords.json", str(self.sites))
-        encrypt_vault("passwords.json", self.password.encode())
-
-        self.site_listbox.delete(0, tk.END)
-        self.listbox_insert = True
-        self.state_display()
+        self.update_password()
 
         return True
 
     def remove_password(self):
         confirm_false = None
+
+        def end():
+            if confirm_false:
+                return False
+
+            try:
+                self.sites.pop(self.selected[0])
+
+            except ValueError as error:
+                print(error)
+
+                return False
+
+            self.update_password()
+
+            return True
 
         def toggle():
             nonlocal self
@@ -162,10 +186,14 @@ class PasswordManager:
 
             confirm_false = True
 
+            end()
+
         def cancel():
             nonlocal confirm_false
 
             confirm_false = False
+
+            end()
 
         # https://www.pythontutorial.net/tkinter/tkinter-toplevel/
         class WarningMessage(tk.Toplevel):
@@ -199,37 +227,83 @@ class PasswordManager:
 
             def run(self, func, save=False):
                 func()
+
                 self.destroy() if not save else None
 
         WarningMessage(self.root, toggle, confirm, cancel)
 
-        if confirm_false:
-            return False
+        while True:
+            pass
 
-        try:
-            self.sites.pop(self.selected[0])
+    def edit_password(self):
+        OGurl, OGpassword, OGusername = self.sites[self.selected[0]]
 
-        except ValueError as error:
-            print(error)
+        def change(url, password, username):
+            selected = self.sites[self.selected[0]]
 
-            return False
+            selected[EntryInfo.URL.value] = url
+            selected[EntryInfo.PASSWORD.value] = password
+            selected[EntryInfo.USERNAME.value] = username
 
-        write_vault("passwords.json", str(self.sites))
-        encrypt_vault("passwords.json", self.password.encode())
+            self.sites[self.selected[0]] = selected
 
-        self.site_listbox.delete(self.selected[0], self.selected[0])
-        self.listbox_insert = True
-        self.state_display()
+            self.update_password()
 
-        return True
+        class EditMessage(tk.Toplevel):
+            def __init__(self, parent, edit):
+                nonlocal OGurl, OGpassword, OGusername
+
+                super().__init__(parent)
+
+                self.geometry(
+                    "310x250+" + str(self.winfo_screenwidth() // 2) + "+" + str(self.winfo_screenheight() // 2))
+                self.title("Edit Entry")
+
+                default = tk.StringVar()
+
+                def set_default(text):
+                    nonlocal default
+
+                    default.set(text)
+
+                set_default(OGurl)
+                self.url_field = tk.Entry(self, textvariable=default)
+
+                set_default(OGpassword)
+                self.password_field = tk.Entry(self, textvariable=default)
+
+                set_default(OGusername)
+                self.username_field = tk.Entry(self, textvariable=default)
+
+                edit_func = lambda: self.run(edit,
+                                             self.url_field.get(),
+                                             self.password_field.get(),
+                                             self.username_field.get())
+                self.confirm = tk.Button(self, text="Confirm", command=edit_func)
+
+                self.url_field.pack()
+                self.password_field.pack()
+                self.username_field.pack()
+
+                self.confirm.pack(side="bottom")
+
+            def run(self, func, *args, **kwargs):
+                func(*args, **kwargs)
+
+                self.destroy()
+
+        EditMessage(self.root, change)
+
+        while True:
+            pass
 
     def check_password(self, password):
         try:
             self.status.place(**self.status_settings)
 
-            self.raw_data = decrypt_file("passwords.json", password)
-            self.sites = self.raw_data
-            self.show_warning = True
+            raw_data = decrypt_file(password)
+            self.sites = raw_data["data"]
+            self.show_warning = raw_data["flags"]["SHOW"]
             self.password = password
 
             self.main_title.configure(text="Password Manager")
@@ -289,6 +363,7 @@ class PasswordManager:
                 self.main_title.config(text="Password Manager")
                 self.add_button.place(**self.add_button_settings)
                 self.remove_button.place(**self.remove_button_settings)
+                self.edit_button.place(**self.edit_button_settings)
                 self.password_info_frame.place(**self.password_info_frame_setings)
                 self.url_field.pack(**self.url_field_setings)
                 self.username_field.pack(**self.username_field_setings)
