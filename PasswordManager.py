@@ -193,8 +193,6 @@ class PasswordManager:
 
             confirm_false = False
 
-            end()
-
         # https://www.pythontutorial.net/tkinter/tkinter-toplevel/
         class WarningMessage(tk.Toplevel):
             def __init__(self, parent,
