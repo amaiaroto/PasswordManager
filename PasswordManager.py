@@ -329,6 +329,9 @@ class PasswordManager:
 
             self.state_display()
 
+        def enter_pressed(event):
+            self.check_password(self.master_password_box.get())
+
         if self.state == States.main:
             if self.master_password_box.get():
                 self.state = States.main_password_entered
@@ -348,6 +351,7 @@ class PasswordManager:
                 self.main_title.place(**self.main_title_settings)
                 self.master_password_box.place(**self.master_password_box_settings)
                 self.submit_button.place(**self.submit_button_settings)
+                self.root.bind("<Return>", enter_pressed)
 
             case States.main_password_not_entered:
                 self.submit_button["state"] = "disabled"
