@@ -301,6 +301,7 @@ class PasswordManager:
         try:
             self.status.place(**self.status_settings)
 
+            assert vault_obj is not None
             raw_data = decrypt_file(password)
             self.sites = raw_data
             self.password = password
