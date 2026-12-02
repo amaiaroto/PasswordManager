@@ -15,7 +15,7 @@ class States(Enum):
 class PasswordManager:
     def __init__(self, window_name, window_size=None):
         self.root = tk.Tk()
-        self.sites = []
+        self.vault = None
         self.selected = None
         self.password = None
 
@@ -23,10 +23,10 @@ class PasswordManager:
             self.root.geometry(window_size)
 
         with open("configs.json") as configs:
-            self.configs = json.loads(configs.read())
+            self.configs: dict[str, dict[str, Any]] = json.loads(configs.read())
 
-        self.state = States.main_password_not_entered
-        self.show_warning = self.configs["Extras"]["Show"]
+        self.state: States = States.main
+        self.show_warning: bool = self.configs["Extras"]["Show"]
 
         self.root.title(window_name)
 
@@ -53,21 +53,6 @@ class PasswordManager:
         # SIGNEDIN Widgets
         self.show = False
         self.show_button_packed = False
-
-        self.password_info_frame = tk.Frame(self.root)
-        self.password_info_frame_setings = self.configs["Places"]["Password Info Frame"]
-
-        self.url_field = PlaceholderEntry(self.password_info_frame, "URL")
-        self.url_field.configure(width=24, font=self.configs["Fonts"]["Default"])
-        self.url_field_setings = self.configs["Places"]["URL Field"]
-
-        self.username_field = PlaceholderEntry(self.password_info_frame, "USERNAME")
-        self.username_field.configure(width=12, font=self.configs["Fonts"]["Default"])
-        self.username_field_setings = self.configs["Places"]["USERNAME Field"]
-
-        self.password_field = PlaceholderEntry(self.password_info_frame, "PASSWORD", show="\u2022")
-        self.password_field.configure(width=12, font=self.configs["Fonts"]["Default"])
-        self.password_field_settings = self.configs["Places"]["PASSWORD Field"]
 
         self.add_button = tk.Button(self.root)
         self.add_button.configure(text="Add Entry", font=self.configs["Fonts"]["Default"], width=10,
@@ -113,11 +98,15 @@ class PasswordManager:
 
         # self.web_name = tk.Label(self.root)
         # self.web_name_settings = self.configs["Places"]["Web Title"]
-        # TODO add site title like example.com\nblah
+        # optional_TODO add site title like example.com\nblah
 
         # Booleans
         self.running = True
         self.listbox_insert = True
+
+    # # https://stackoverflow.com/questions/48603066/doing-tasks-when-a-tkinter-application-is-closed
+    # def on_quit(self):
+    #     ...
 
     def password_show_check(self):
         self.selected = self.site_listbox.curselection()
@@ -125,10 +114,10 @@ class PasswordManager:
         if not self.selected:
             return
 
-        password = self.sites[self.selected[0]][EntryInfo.PASSWORD.value]
+        password = self.vault[self.selected[0]][EntryInfo.PASSWORD.value]
 
         self.site_info.config(
-            text=f"Username: {self.sites[self.selected[0]][EntryInfo.USERNAME.value]}\nPassword: "
+            text=f"Username: {self.vault.data[self.selected[0]][EntryInfo.USERNAME.value]}\nPassword: "
                  f"{password if self.show else "*" * len(password)}")
 
     def show_password_toggle(self):
@@ -140,7 +129,7 @@ class PasswordManager:
         self.password_show_check()
 
     def update_password(self):
-        write_vault("passwords", str(self.sites))
+        write_vault("passwords", str(self.vault.data))
         encrypt_vault("passwords", self.password.encode())
 
         self.site_listbox.delete(0, tk.END)
@@ -148,14 +137,63 @@ class PasswordManager:
         self.state_display()
 
     def add_password(self):
-        self.sites.append([self.url_field.get(), self.password_field.get(), self.username_field.get()])
+        root_self = self
 
-        if not all(self.sites[-1]):
-            return False
+        class AddMessage(tk.Toplevel):
+            def __init__(self, parent):
+                nonlocal root_self
 
-        self.update_password()
+                super().__init__(parent)
 
-        return True
+                self.geometry(
+                    "310x250+" + str(self.winfo_screenwidth() // 2) + "+" + str(self.winfo_screenheight() // 2))
+                self.title("Add Entry")
+
+                self.password_info_frame = tk.Frame(self)
+                self.password_info_frame_setings = root_self.configs["Places"]["Password Info Frame"]
+
+                self.url_field = PlaceholderEntry(self.password_info_frame, "URL")
+                self.url_field.configure(width=24, font=root_self.configs["Fonts"]["Default"])
+                self.url_field_setings = root_self.configs["Places"]["URL Field"]
+
+                self.username_field = PlaceholderEntry(self.password_info_frame, "USERNAME")
+                self.username_field.configure(width=12, font=root_self.configs["Fonts"]["Default"])
+                self.username_field_settings = root_self.configs["Places"]["USERNAME Field"]
+
+                self.password_field = PlaceholderEntry(self.password_info_frame, "PASSWORD", show="\u2022")
+                self.password_field.configure(width=12, font=root_self.configs["Fonts"]["Default"])
+                self.password_field_settings = root_self.configs["Places"]["PASSWORD Field"]
+
+                self.cancel = tk.Button(self)
+                self.cancel.configure(text="Cancel", command=self.destroy, width=9)
+                self.cancel_settings = {"side": "bottom"}
+
+                self.confirm = tk.Button(self)
+                self.confirm.configure(text="Confirm", command=self.run, width=10)
+                self.confirm_settings = {"side": "bottom"}
+
+                self.password_info_frame.place(**self.password_info_frame_setings)
+                self.url_field.pack(**self.url_field_setings)
+                self.password_field.pack(**self.password_field_settings)
+                self.username_field.pack(**self.username_field_settings)
+                self.cancel.pack(**self.cancel_settings)
+                self.confirm.pack(**self.confirm_settings)
+
+
+            def run(self):
+                nonlocal root_self
+
+                fields = AuthObject(self.url_field.get(), self.password_field.get(), self.username_field.get())
+
+                root_self.vault.data.append(fields)
+
+                root_self.update_password()
+
+                self.destroy()
+
+                return True
+
+        AddMessage(self.root)
 
     def remove_password(self):
         confirm_false = None
@@ -165,7 +203,7 @@ class PasswordManager:
                 return False
 
             try:
-                self.sites.pop(self.selected[0])
+                self.vault.data.pop(self.selected[0])
 
             except ValueError as error:
                 print(error)
@@ -231,28 +269,44 @@ class PasswordManager:
         WarningMessage(self.root, toggle, confirm, cancel)
 
     def edit_password(self):
-        OGurl, OGpassword, OGusername = self.sites[self.selected[0]]
+        OGurl, OGpassword, OGusername = self.vault.data[self.selected[0]]
+        root_self = self
 
         def change(url, password, username):
-            selected = self.sites[self.selected[0]]
+            selected = self.vault.data[self.selected[0]]
 
             selected[EntryInfo.URL.value] = url
             selected[EntryInfo.PASSWORD.value] = password
             selected[EntryInfo.USERNAME.value] = username
 
-            self.sites[self.selected[0]] = selected
+            self.vault.data[self.selected[0]] = selected
 
             self.update_password()
 
         class EditMessage(tk.Toplevel):
             def __init__(self, parent, edit):
-                nonlocal OGurl, OGpassword, OGusername
+                nonlocal OGurl, OGpassword, OGusername, root_self
 
                 super().__init__(parent)
 
                 self.geometry(
                     "310x250+" + str(self.winfo_screenwidth() // 2) + "+" + str(self.winfo_screenheight() // 2))
                 self.title("Edit Entry")
+
+                self.password_info_frame = tk.Frame(self)
+                self.password_info_frame_setings = root_self.configs["Places"]["Password Info Frame"]
+
+                self.url_field = PlaceholderEntry(self.password_info_frame, "URL")
+                self.url_field.configure(width=24, font=root_self.configs["Fonts"]["Default"])
+                self.url_field_setings = root_self.configs["Places"]["URL Field"]
+
+                self.username_field = PlaceholderEntry(self.password_info_frame, "USERNAME")
+                self.username_field.configure(width=12, font=root_self.configs["Fonts"]["Default"])
+                self.username_field_setings = root_self.configs["Places"]["USERNAME Field"]
+
+                self.password_field = PlaceholderEntry(self.password_info_frame, "PASSWORD", show="\u2022")
+                self.password_field.configure(width=12, font=root_self.configs["Fonts"]["Default"])
+                self.password_field_settings = root_self.configs["Places"]["PASSWORD Field"]
 
                 default = tk.StringVar()
 
@@ -293,11 +347,11 @@ class PasswordManager:
         try:
             self.status.place(**self.status_settings)
 
-            raw_data = decrypt_file("passwords", password)
+            data = decrypt_file("passwords", password)
 
-            print(type(raw_data))
+            print(type(data))
 
-            self.sites = raw_data
+            self.vault = data.data
             self.password = password
 
             self.main_title.configure(text="Password Manager")
@@ -325,26 +379,14 @@ class PasswordManager:
         def enter_pressed(event):
             self.check_password(self.master_password_box.get())
 
-        if self.state == States.main:
-            if self.master_password_box.get():
-                self.state = States.main_password_entered
-
-            else:
-                self.state = States.main_password_not_entered
-
-        if self.state == States.sign_in:
-            if bool(self.site_listbox.curselection()):
-                self.state = States.sign_in_selected
-
-            else:
-                self.state = States.sign_in_unselected
-
         match self.state:
-            case States.main_password_not_entered:
+            case States.main:
                 self.main_title.place(**self.main_title_settings)
                 self.master_password_box.place(**self.master_password_box_settings)
                 self.submit_button.place(**self.submit_button_settings)
                 self.root.bind("<Return>", enter_pressed)
+
+                self.state = States.main_password_not_entered
 
             case States.main_password_not_entered:
                 self.submit_button["state"] = "disabled"
@@ -352,7 +394,7 @@ class PasswordManager:
             case States.main_password_entered:
                 self.submit_button["state"] = "normal"
 
-            case States.sign_in_unselected:
+            case States.sign_in:
                 self.site_info_frame.place(**self.site_info_frame_settings)
                 self.site_info.pack(**self.site_info_settings)
                 self.site_list_frame.place(**self.site_list_frame_settings)
@@ -364,14 +406,12 @@ class PasswordManager:
                 self.add_button.place(**self.add_button_settings)
                 self.remove_button.place(**self.remove_button_settings)
                 self.edit_button.place(**self.edit_button_settings)
-                self.password_info_frame.place(**self.password_info_frame_setings)
-                self.url_field.pack(**self.url_field_setings)
-                self.username_field.pack(**self.username_field_setings)
-                self.password_field.pack(**self.password_field_settings)
+
+                self.state = States.sign_in_unselected
 
                 if self.listbox_insert:
-                    for s in range(len(self.sites)):
-                        self.site_listbox.insert(s, self.sites[s][EntryInfo.URL.value])
+                    for s in range(len(self.vault.data)):
+                        self.site_listbox.insert(s, self.vault.data[s][EntryInfo.URL.value])
 
                     self.listbox_insert = False
 
@@ -400,6 +440,7 @@ class PlaceholderEntry(tk.Entry):
         super().__init__(master, show=show)
 
         self.special = special
+        self.mode = 1
 
         self.placeholder = placeholder
         self.placeholder_color = color
@@ -420,11 +461,19 @@ class PlaceholderEntry(tk.Entry):
             self["show"] = self.show
             self.delete("0", "end")
             self["fg"] = self.default_fg_color
+            self.mode = 0
 
     def foc_out(self, *args):
         if not self.get():
             self["show"] = None
             self.put_placeholder()
+            self.mode = 1 if super().get() != self.placeholder else 0
+
+    def get(self):
+        if self.mode == 0:
+            return super().get()
+
+        return None
 
 
 if __name__ == "__main__":

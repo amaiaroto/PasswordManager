@@ -37,8 +37,7 @@ class AuthObject:
 
 
 def read_vault(vault_str, key):
-    return Vault(key,
-                 [[AuthObject.from_json(i) for i in x] for x in json.loads(vault_str)])
+    return Vault(key, [AuthObject.from_json(x) for x in json.loads(vault_str)])
 
 
 def write_vault(file, vault):
@@ -65,7 +64,6 @@ def encrypt_vault(file, password):
         vault = f.read()
 
     try:
-        json.loads(vault)
         json_vault = vault
 
     except json.decoder.JSONDecodeError:
@@ -81,6 +79,7 @@ def encrypt_vault(file, password):
         vault_obj = Vault(key, base64.b64encode(json_vault.encode()), True)
         token = vault_obj.get_data_raw()
         f.write(token)
+        print("Vault Written")
 
 
 def decrypt_file(file, password):
@@ -92,10 +91,10 @@ def decrypt_file(file, password):
 
     try:
         # Return the loaded vault
-        return json.loads(base64.b64decode(vault))
+        return read_vault(base64.b64decode(vault).decode(), passkey)
 
-    except:
-        return None
+    except BaseException as e:
+        return e
 
 
 def vault_init(file, sites):
@@ -105,7 +104,7 @@ def vault_init(file, sites):
     Init Vault. Encrypts the file with the given password. This password is then turned into the master password.
     However, it is not stored. That would just be bad security.
     :param file:
-    :param sites:
+    :param vault:
     :return:
     """
 
@@ -126,4 +125,4 @@ if __name__ == "__main__":
     # format [[URL, PASSWORD, USERNAME]]
     vault_init("passwords",
                [["undertale.com", "sanstheskeleton", "snasthesnalakon"]])
-    print(decrypt_file(input("PASSWORD: ")))
+    print(decrypt_file("passwords", input("PASSWORD: ")))

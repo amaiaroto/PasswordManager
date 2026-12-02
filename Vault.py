@@ -27,3 +27,9 @@ class Vault:
     def get_data_raw(self) -> bytes:
         return self.data
 
+    def __repr__(self) -> bytes:
+        return self.get_data_raw()
+
+    def __str__(self) -> str:
+        return str(self.get_data_raw())
+
